@@ -1,17 +1,23 @@
-
 import 'package:flutter/material.dart';
-import 'package:movies_app/api/movie_detailed_response/movie.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:movies_app/core/di/dependency_injection.dart';
+import 'package:movies_app/features/auth/presentation/pages/forget_password_screen.dart';
+import 'package:movies_app/features/auth/presentation/pages/login_screen.dart';
+import 'package:movies_app/features/auth/presentation/pages/register_screen.dart';
+import 'package:movies_app/features/main_layout/presentation/pages/main_layout_screen.dart';
+import 'package:movies_app/features/movies/domain/entities/movie_entity.dart';
+import 'package:movies_app/features/movies/presentation/cubit/genre_cubit.dart';
+import 'package:movies_app/features/movies/presentation/cubit/movie_detail_cubit.dart';
+import 'package:movies_app/features/movies/presentation/pages/movie_details_screen.dart';
+import 'package:movies_app/features/movies/presentation/pages/movies_by_genres_screen.dart';
+import 'package:movies_app/features/onboarding/presentation/cubit/onboarding_cubit.dart';
+import 'package:movies_app/features/onboarding/presentation/pages/onboarding_screen.dart';
+import 'package:movies_app/features/profile/presentation/cubit/update_profile_cubit.dart';
+import 'package:movies_app/features/profile/presentation/pages/update_profile_screen.dart';
+import 'package:movies_app/features/torrent_player/presentation/cubit/subtitle_cubit.dart';
+import 'package:movies_app/features/torrent_player/presentation/cubit/torrent_player_cubit.dart';
+import 'package:movies_app/features/torrent_player/presentation/pages/torrent_player_screen.dart';
 import 'package:page_transition/page_transition.dart';
-
-import 'package:movies_app/features/auth/forget_password/forget_password.dart';
-import 'package:movies_app/features/auth/login_screen/login_screen.dart';
-import 'package:movies_app/features/auth/register_screen/register_screen.dart';
-import 'package:movies_app/features/main_layout/main_screen.dart';
-import 'package:movies_app/features/main_layout/movies_by_genre/movies_by_genres.dart';
-import 'package:movies_app/features/movie_details/movie_details.dart';
-import 'package:movies_app/features/torrent_player_screen/torrent_player_screen.dart';
-import 'package:movies_app/features/update_profile/update_profile.dart';
-import 'package:movies_app/onboarding/onboarding_screen.dart';
 
 class RoutesManager {
   static const String onboarding = '/onboarding';
@@ -24,35 +30,53 @@ class RoutesManager {
   static const String torrentPlayer = '/torrentPlayer';
   static const String moviesByGenre = '/moviesByGenre';
 
-  static Route? getRoute(RouteSettings settings) {
+  static Route<dynamic>? getRoute(RouteSettings settings) {
     switch (settings.name) {
       case onboarding:
-        return _buildRoute(settings, OnboardingScreen());
+        return _buildRoute(
+          settings,
+          BlocProvider(
+            create: (_) => getIt<OnboardingCubit>(),
+            child: const OnboardingScreen(),
+          ),
+        );
 
       case register:
-        return _buildRoute(settings, RegisterScreen());
+        return _buildRoute(settings, const RegisterScreen());
 
       case login:
-        return _buildRoute(settings, LoginScreen());
+        return _buildRoute(settings, const LoginScreen());
 
       case forgetPassword:
-        return _buildRoute(settings, ForgetPassword());
+        return _buildRoute(settings, const ForgetPasswordScreen());
 
       case mainScreen:
-        return _buildRoute(settings, MainScreen());
+        return _buildRoute(settings, const MainLayoutScreen());
 
       case updateProfile:
-        return _buildRoute(settings, UpdateProfile());
+        return _buildRoute(
+          settings,
+          BlocProvider(
+            create: (_) => getIt<UpdateProfileCubit>(),
+            child: const UpdateProfileScreen(),
+          ),
+        );
 
       case movieDetails:
-        return _buildRoute(settings, MovieDetails());
+        final movie = settings.arguments;
+        if (movie is! MovieEntity) return null;
+        return _buildRoute(
+          settings,
+          BlocProvider(
+            create: (_) =>
+                getIt<MovieDetailCubit>()..getMovieDetails(movie.id),
+            child: MovieDetailsScreen(initialMovie: movie),
+          ),
+        );
 
       case torrentPlayer:
         final args = settings.arguments;
-
-        if (args is! Map<String, dynamic>) {
-          return null;
-        }
+        if (args is! Map<String, dynamic>) return null;
 
         final magnetLink = args['magnetLink'];
         final torrentId = args['torrentId'];
@@ -62,26 +86,33 @@ class RoutesManager {
             magnetLink.isEmpty ||
             torrentId is! String ||
             torrentId.isEmpty ||
-            movie is! Movie) {
+            movie is! MovieEntity) {
           return null;
         }
 
         return _buildRoute(
           settings,
-          TorrentPlayerScreen(
-            magnetLink: magnetLink,
-            torrentId: torrentId,
-            movie: movie,
+          MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => getIt<TorrentPlayerCubit>()),
+              BlocProvider(create: (_) => getIt<SubtitleCubit>()),
+            ],
+            child: TorrentPlayerScreen(
+              magnetLink: magnetLink,
+              torrentId: torrentId,
+              movie: movie,
+            ),
           ),
         );
 
       case moviesByGenre:
         final args = settings.arguments as Map<String, dynamic>?;
-
+        final genreId = args?['genreId'] as String? ?? '';
         return _buildRoute(
           settings,
-          MoviesByGenres(
-            genreId: args?['genreId'] ?? '',
+          BlocProvider(
+            create: (_) => getIt<GenreCubit>()..loadMoviesByGenre(genreId),
+            child: MoviesByGenresScreen(genreId: genreId),
           ),
         );
 
@@ -90,10 +121,10 @@ class RoutesManager {
     }
   }
 
-  static PageTransition _buildRoute(
-      RouteSettings settings,
-      Widget page,
-      ) {
+  static PageTransition<dynamic> _buildRoute(
+    RouteSettings settings,
+    Widget page,
+  ) {
     return PageTransition(
       type: PageTransitionType.fade,
       duration: const Duration(milliseconds: 300),

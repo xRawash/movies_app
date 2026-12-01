@@ -16,6 +16,8 @@
   "deleteAccount": "حذف الحساب",
   "updateAccount": "تحديث الحساب",
   "watch": "مشاهدة",
+  "continueWatching": "متابعة",
+  "stoppedAt": "توقف عند",
   "screenshots": "لقطات الشاشة",
   "similar": "أفلام مشابهة",
   "summary": "الملخص",

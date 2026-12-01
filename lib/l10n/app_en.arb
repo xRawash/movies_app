@@ -16,6 +16,8 @@
   "deleteAccount": "Delete Account",
   "updateAccount": "Update Account",
   "watch": "Watch",
+  "continueWatching": "Continue",
+  "stoppedAt": "Stopped at",
   "screenshots": "Screen Shots",
   "similar": "Similar",
   "summary": "Summary",

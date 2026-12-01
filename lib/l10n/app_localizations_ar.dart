@@ -61,6 +61,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get watch => 'مشاهدة';
 
   @override
+  String get continueWatching => 'متابعة';
+
+  @override
+  String get stoppedAt => 'توقف عند';
+
+  @override
   String get screenshots => 'لقطات الشاشة';
 
   @override
