@@ -61,6 +61,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watch => 'Watch';
 
   @override
+  String get continueWatching => 'Continue';
+
+  @override
+  String get stoppedAt => 'Stopped at';
+
+  @override
   String get screenshots => 'Screen Shots';
 
   @override

@@ -2,7 +2,7 @@ import 'package:animated_toggle_switch/animated_toggle_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:movies_app/core/sources/assets_manager.dart';
 import 'package:movies_app/core/sources/colors_manager.dart';
-import 'package:movies_app/provider/config_provider.dart';
+import 'package:movies_app/providers/config_provider.dart';
 import 'package:provider/provider.dart';
 
 class LangSwitch extends StatefulWidget {

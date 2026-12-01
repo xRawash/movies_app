@@ -200,6 +200,18 @@ abstract class AppLocalizations {
   /// **'Watch'**
   String get watch;
 
+  /// No description provided for @continueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueWatching;
+
+  /// No description provided for @stoppedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at'**
+  String get stoppedAt;
+
   /// No description provided for @screenshots.
   ///
   /// In en, this message translates to:

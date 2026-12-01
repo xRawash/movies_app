@@ -13,7 +13,9 @@ import 'package:movies_app/main.dart';
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
     // Build our app and trigger a frame.
-    await tester.pumpWidget(const MoviesApp());
+    await tester.pumpWidget(
+      const MoviesApp(isFinishedOnboarding: false, isLoggedIn: false),
+    );
 
     // Verify that our counter starts at 0.
     expect(find.text('0'), findsOneWidget);

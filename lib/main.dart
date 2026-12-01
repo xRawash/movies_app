@@ -1,58 +1,78 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:libtorrent_flutter/libtorrent_flutter.dart';
 import 'package:movies_app/config/theme_manager.dart';
+import 'package:movies_app/core/di/dependency_injection.dart';
+import 'package:movies_app/core/errors/failures.dart';
+import 'package:movies_app/core/sources/api_constants.dart';
 import 'package:movies_app/core/sources/routes_manager.dart';
-import 'package:movies_app/firebase/firebase_services.dart';
+import 'package:movies_app/features/auth/domain/entities/user_entity.dart';
+import 'package:movies_app/features/auth/domain/use_cases/auth_use_cases.dart';
+import 'package:movies_app/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:movies_app/features/onboarding/domain/use_cases/onboarding_use_cases.dart';
+import 'package:movies_app/features/profile/presentation/cubit/bookmark_cubit.dart';
 import 'package:movies_app/l10n/app_localizations.dart';
-import 'package:movies_app/models/user_model.dart';
-import 'package:movies_app/prefs_manager/prefs_manager.dart';
-import 'package:movies_app/provider/config_provider.dart';
-import 'package:movies_app/repos/bookmark_repo/bookmark_repo_impl.dart';
-import 'package:movies_app/view_models/bookmark_view_model/bookmark_view_model.dart';
+import 'package:movies_app/providers/config_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  await PrefsManager.init();
   await GoogleSignIn.instance.initialize(
-    serverClientId: '1073046631409-j38p3tdr2m7lpf2obhsbvnl159in4gkj.apps.googleusercontent.com',
+    serverClientId: ApiConstants.googleServerClientId,
   );
-  final firebaseUser = FirebaseAuth.instance.currentUser;
-  if (firebaseUser != null) {
-    final user = await FirebaseServices.getCurrentUser(firebaseUser.uid);
-    if (user == null) {
-      await FirebaseAuth.instance.signOut();
-    } else {
-      UserModel.loggedInUser = user;
-    }
-  }
   await LibtorrentFlutter.init();
+  await configureDependencies();
+
+  final isFinishedOnboarding = getIt<CheckOnboardingUseCase>()();
+  final userResult = await getIt<GetCurrentUserUseCase>()();
+  final UserEntity? initialUser = switch (userResult) {
+    Success(:final data) => data,
+    ErrorResult() => null,
+  };
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (context) => ConfigProvider()),
-        ChangeNotifierProvider(create: (context) => BookmarkViewModel(bookmarkRepo: BookmarkRepoImpl())),
+        ChangeNotifierProvider(
+          create: (_) => ConfigProvider(getIt<SharedPreferences>()),
+        ),
+        BlocProvider(
+          create: (_) => getIt<AuthCubit>()..setInitialUser(initialUser),
+        ),
+        BlocProvider(
+          create: (_) => getIt<BookmarkCubit>(),
+        ),
       ],
-      child: const MoviesApp(),
+      child: MoviesApp(
+        isFinishedOnboarding: isFinishedOnboarding,
+        isLoggedIn: initialUser != null,
+      ),
     ),
   );
 }
 
 class MoviesApp extends StatelessWidget {
-  const MoviesApp({super.key});
+  const MoviesApp({
+    super.key,
+    required this.isFinishedOnboarding,
+    required this.isLoggedIn,
+  });
+
+  final bool isFinishedOnboarding;
+  final bool isLoggedIn;
 
   @override
   Widget build(BuildContext context) {
-    ConfigProvider configProvider = Provider.of<ConfigProvider>(context);
-    bool isFinishedOnboarding = PrefsManager.getIsFinishedOnboarding() ?? false;
+    final configProvider = context.watch<ConfigProvider>();
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      localizationsDelegates: [
+      localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -62,9 +82,9 @@ class MoviesApp extends StatelessWidget {
       locale: Locale(configProvider.currentLanguage == 'en' ? 'en' : 'ar'),
       initialRoute: !isFinishedOnboarding
           ? RoutesManager.onboarding
-          : UserModel.loggedInUser != null
-          ? RoutesManager.mainScreen
-          : RoutesManager.register,
+          : isLoggedIn
+              ? RoutesManager.mainScreen
+              : RoutesManager.register,
       onGenerateRoute: RoutesManager.getRoute,
       theme: ThemeManager.light,
       darkTheme: ThemeManager.dark,
